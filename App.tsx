@@ -28,7 +28,8 @@ const App: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string>('');
   const [showToast, setShowToast] = useState<boolean>(false);
   const [language, setLanguage] = useState<Language>('kannada');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth >= 1024); // lg breakpoint
+  // Set sidebar/preview open by default on desktop, closed on mobile
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth >= 1024);
   const [isPreviewOpen, setIsPreviewOpen] = useState(() => window.innerWidth >= 1024);
 
   // Resizing state
@@ -303,6 +304,22 @@ const App: React.FC = () => {
         };
     }, [isResizing, handleMouseMove, handleMouseUp]);
 
+  // Responsive: update sidebar/preview open state on resize
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 1024) {
+        setIsSidebarOpen(false);
+        setIsPreviewOpen(false);
+      } else {
+        setIsSidebarOpen(true);
+        setIsPreviewOpen(true);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    // Optionally, call once on mount to ensure correct state
+    handleResize();
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   return (
     <div className="flex flex-col h-screen bg-zinc-900 font-sans">
