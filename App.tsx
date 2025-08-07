@@ -28,8 +28,9 @@ const App: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string>('');
   const [showToast, setShowToast] = useState<boolean>(false);
   const [language, setLanguage] = useState<Language>('kannada');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth >= 1024); // lg breakpoint
+  const [isPreviewOpen, setIsPreviewOpen] = useState(() => window.innerWidth >= 1024);
+
   // Resizing state
   const [isResizing, setIsResizing] = useState(false);
   const [panelsWidth, setPanelsWidth] = useState({ chat: 60, preview: 40 });
@@ -307,17 +308,54 @@ const App: React.FC = () => {
     <div className="flex flex-col h-screen bg-zinc-900 font-sans">
       <Header language={language} onLanguageChange={handleLanguageChange} />
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar 
-            chatHistory={chatHistory}
-            activeChatId={activeChatId}
-            onNewChat={handleNewChat}
-            onSelectChat={handleSelectChat}
-            t={t}
-            isOpen={isSidebarOpen}
-            onToggle={() => setIsSidebarOpen(prev => !prev)}
-        />
-        <div ref={mainContentRef} className="flex flex-1 overflow-hidden">
-            <main className="flex flex-col bg-zinc-950 min-w-0" style={{width: `${panelsWidth.chat}%`}}>
+        {/* Sidebar: show as overlay on mobile, as side panel on desktop */}
+        {isSidebarOpen && (
+          <div
+            className={`
+              fixed inset-0 z-40 bg-black bg-opacity-40 lg:static lg:bg-transparent
+              ${window.innerWidth < 1024 ? '' : 'flex'}
+            `}
+            style={{ display: window.innerWidth < 1024 ? 'block' : 'flex' }}
+          >
+            <Sidebar
+              chatHistory={chatHistory}
+              activeChatId={activeChatId}
+              onNewChat={handleNewChat}
+              onSelectChat={handleSelectChat}
+              t={t}
+              isOpen={isSidebarOpen}
+              onToggle={() => setIsSidebarOpen(prev => !prev)}
+            />
+            {/* Close button for mobile sidebar */}
+            {window.innerWidth < 1024 && (
+              <button
+                className="absolute top-4 right-4 z-50 bg-zinc-800 text-zinc-100 rounded-full p-2"
+                onClick={() => setIsSidebarOpen(false)}
+                aria-label="Close sidebar"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        )}
+        {/* Sidebar open button for mobile */}
+        {!isSidebarOpen && window.innerWidth < 1024 && (
+          <button
+            className="fixed top-4 left-4 z-50 bg-zinc-800 text-zinc-100 rounded-full p-2 shadow-lg lg:hidden"
+            onClick={() => setIsSidebarOpen(true)}
+            aria-label="Open sidebar"
+          >
+            ☰
+          </button>
+        )}
+        <div ref={mainContentRef} className="flex flex-1 overflow-hidden main-content">
+          <main
+            className="flex flex-col bg-zinc-950 min-w-0"
+            style={{
+              width: isPreviewOpen && window.innerWidth >= 1024 ? `${panelsWidth.chat}%` : '100%',
+              padding: window.innerWidth < 640 ? '1rem' : '2rem',
+            }}
+          >
                {error ? (
                 <div className="flex-1 flex items-center justify-center text-center text-zinc-500 p-4">
                   <p><strong className="font-bold text-zinc-200">{t('errorLabel')}:</strong> {error}</p>
@@ -334,13 +372,49 @@ const App: React.FC = () => {
                 />
               )}
             </main>
-            <div 
+          {/* Resizer: only show on desktop */}
+          {isPreviewOpen && window.innerWidth >= 1024 && (
+            <div
               className="w-1.5 cursor-col-resize bg-zinc-800 hover:bg-zinc-700 transition-colors"
               onMouseDown={handleMouseDown}
             />
-            <div className="hidden lg:flex flex-col" style={{width: `${panelsWidth.preview}%`}}>
+          )}
+          {/* Preview window: show as overlay on mobile, as side panel on desktop */}
+          {isPreviewOpen && (
+            <div
+              className={`
+                ${window.innerWidth < 1024
+                  ? 'fixed inset-0 z-40 bg-black bg-opacity-40 flex flex-col'
+                  : 'hidden lg:flex flex-col'}
+              `}
+              style={{
+                width: window.innerWidth >= 1024 ? `${panelsWidth.preview}%` : undefined,
+                display: window.innerWidth < 1024 ? 'flex' : undefined,
+              }}
+            >
               <PreviewWindow htmlContent={previewHtml} onPublish={handlePublish} t={t} />
+              {/* Close button for mobile preview */}
+              {window.innerWidth < 1024 && (
+                <button
+                  className="absolute top-4 right-4 z-50 bg-zinc-800 text-zinc-100 rounded-full p-2"
+                  onClick={() => setIsPreviewOpen(false)}
+                  aria-label="Close preview"
+                >
+                  ✕
+                </button>
+              )}
             </div>
+          )}
+          {/* Preview open button for mobile */}
+          {!isPreviewOpen && previewHtml && window.innerWidth < 1024 && (
+            <button
+              className="fixed bottom-4 right-4 z-50 bg-zinc-800 text-zinc-100 rounded-full p-2 shadow-lg lg:hidden"
+              onClick={() => setIsPreviewOpen(true)}
+              aria-label="Open preview"
+            >
+              👁️
+            </button>
+          )}
         </div>
       </div>
       <Toast
